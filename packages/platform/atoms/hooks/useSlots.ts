@@ -6,6 +6,7 @@ import { useBookerStore } from "@calcom/features/bookings/Booker/store";
 import { useSlotReservationId } from "@calcom/features/bookings/Booker/useSlotReservationId";
 import type { BookerEvent } from "@calcom/features/bookings/types";
 import { MINUTES_TO_BOOK } from "@calcom/lib/constants";
+import { useTimePreferences } from "@calcom/features/bookings/lib"; // <-- Added
 
 import { useDeleteSelectedSlot } from "./useDeleteSelectedSlot";
 import { useReserveSlot } from "./useReserveSlot";
@@ -19,6 +20,8 @@ export const useSlots = (event: { data?: Pick<BookerEvent, "id" | "length"> | nu
     shallow
   );
   const [slotReservationId, setSlotReservationId] = useSlotReservationId();
+  const { timezone: userTimeZone } = useTimePreferences(); // <-- Added
+
   const reserveSlotMutation = useReserveSlot({
     onSuccess: (res) => {
       setSlotReservationId(res.data);
@@ -34,9 +37,13 @@ export const useSlots = (event: { data?: Pick<BookerEvent, "id" | "length"> | nu
   const handleReserveSlot = () => {
     if (event?.data?.id && selectedTimeslot && (selectedDuration || event?.data?.length)) {
       reserveSlotMutation.mutate({
-        slotUtcStartDate: dayjs(selectedTimeslot).utc().format(),
+        slotUtcStartDate: dayjs(selectedTimeslot)
+          .tz(userTimeZone || dayjs.tz.guess(), true) // preserve local time
+          .utc()
+          .format(),
         eventTypeId: event.data.id,
         slotUtcEndDate: dayjs(selectedTimeslot)
+          .tz(userTimeZone || dayjs.tz.guess(), true)
           .utc()
           .add(selectedDuration || event.data.length, "minutes")
           .format(),
